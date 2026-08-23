@@ -1,0 +1,71 @@
+# Frequently Asked Questions
+
+## Can I compile MY model?
+
+If it is **LLaMA2-style** (RMSNorm, SwiGLU, RoPE, optional GQA, untied
+embeddings) — yes: adjust the constants in `pipeline/config.py` and follow
+[[Porting-Another-Model]].
+
+If it uses other normalization (QK-Norm), tied embeddings, sliding-window
+attention, or non-RoPE positions — expect parser/exporter work first. We
+documented one architecture family being blocked at the parse stage by its
+normalization pattern; the exporter in step 1 only implements the
+LLaMA2-style block.
+
+## Do I need a GPU?
+
+For iteration speed, yes — quantization drops from hours to ~30 seconds.
+NVIDIA (CUDA) and AMD (ROCm, via the PyTorch optimizer engine) are both
+supported; CPU-only works but is painful.
+
+## Why INT4? Why are embeddings special?
+
+INT4 weights match what official edge-LLM recipes ship and what fits the
+memory budget of the part. Embeddings are deliberately kept at a16_w16
+because the runtime reads them host-side as uint16 codes — that is a wire
+contract, not a compression choice. See [[Anatomy-of-an-LLM-HEF]].
+
+## Can I skip the graph surgery (step 3)?
+
+No — unless your model graph happens to declare inputs at exactly the
+widths the runtime writes (it won't). The surgery fixes real mismatches
+between declared and actual runtime layouts: RoPE widths, mask broadcast,
+config keys. Each is documented with evidence in `docs/findings/`.
+
+## Why does my generation fall apart after a few tokens?
+
+That is the one open issue — cache reads in token-by-token mode return
+truncated tensors. Prefill is exact, base-scope generation is coherent.
+Full evidence chain and current hypotheses: [[Open-Issue-TBT-Cache-Reads]].
+
+## Can I redistribute compiled HEFs?
+
+The HEF contains *your* model's weights plus toolchain-produced
+instructions. Redistributing your own compiled HEF is between you, your
+model's license (check the Hugging Face license of the checkpoint!) and
+Hailo's toolchain terms. This repository itself redistributes neither
+models nor toolchain components.
+
+## Does this work on other Hailo parts?
+
+The pipeline targets the Hailo-10H (`hw_arch="hailo10h"`) and its
+LLM-capable firmware/runtime. Nothing here has been tried on other parts;
+the genai LLM flow is specific to parts that ship it.
+
+## One session or one process per attempt?
+
+Both patterns are implemented, for different reasons: a single reused
+session (what hailo-ollama does) is the efficient default; a subprocess
+per attempt is the robustness fallback that survives a known host-side
+interrupt issue. Trade-offs in [[Runtime-Pitfalls]].
+
+## How do I look inside a HEF?
+
+[`runtime/diagnostics/hef_audit.py`](../blob/main/runtime/diagnostics/hef_audit.py)
+— network groups, I/O shapes/formats, and decoded embedded resources,
+without loading the file into RAM. Works on official HEFs too.
+
+## Where are the dates/changelogs?
+
+Deliberately absent — the repository and wiki are evergreen by policy
+(no dates, no timelines). See CONTRIBUTING.md.

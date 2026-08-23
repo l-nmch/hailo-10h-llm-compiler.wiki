@@ -1,0 +1,46 @@
+# Troubleshooting
+
+Symptom → cause → fix, for every failure mode we have personally hit.
+If you hit a new one, add it here.
+
+## Compile side (DFC)
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `UnsupportedShuffleLayerError` at parse | exporter emitted `repeat_interleave`/`Expand` (native torch shuffles) | matmul-trick reimplementation — see `pipeline/s1_export_onnx.py` |
+| Parse fails on custom normalization (e.g. QK-Norm architectures) | op pattern unsupported by the parser | pick an LLaMA2-style model; RMSNorm+RoPE+GQA is the validated path |
+| "Unknown layer" when loading a HAR | internal acceleras layers not Keras-registered in your process | import `pipeline/config.py` and call `register_acceleras_layers()` first |
+| lm_head / big matmul: "Agent infeasible" placement failure | logits computed for all positions → effective batch too large | slice to last position before the projection (`x[:, -1:, :]`) |
+| `"Input tiles must be trivial for MAC EWAdd"` | tried `input_tiles` to broadcast the mask | eliminate the broadcast instead — wire mask consumers directly to `input_layer2` |
+| Conv input misalignment in `__prefill`/`__tbt` after optimize | `ew_add_fusing` default-on fuses residual adds before duplication | `pre_quantization_optimization(ew_add_fusing, policy=disabled)` |
+| `create_hw_params()` float64≠float32 error | NumPy ≥2 promotion semantics | set `NPY_PROMOTION_STATE=legacy` **before** numpy import |
+| Quantization runs on CPU despite GPU present | toolchain hides GPUs when `CUDA_VISIBLE_DEVICES` is unset | pass `-e CUDA_VISIBLE_DEVICES=<id>` explicitly (same var name on ROCm) |
+| Compile fails with paths errors in non-release installs | SDK paths singleton points at missing build dir | `patch_sdk_paths()` from `pipeline/s6_compile_hef.py` |
+| Optimizer memory blows up the machine | optimize is RAM-hungry | cap the container (`--memory=24g`); never run uncapped optimize on small hosts |
+
+## Runtime contract
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| `genai.LLM` refuses the HEF outright | body-only HEF: no embedded resources | attach embeddings/theta/tokenizer/hailo-config (`pipeline/s3_surgery_and_resources.py`) |
+| Loads but prefill length behaves wrong (length-dependent weirdness) | config key `prefill_input_tokens_size` silently ignored (default 96 used) | key must be `prefill_input_tokens_count`; audit with `hef_audit.py`, hot-patch if needed |
+| Nonsense token ids regardless of prompt | graph has no `lm_head` — runtime argmaxes raw output over hidden dims | append explicit lm_head matmul (finding 1) |
+| Output shape/format mismatch at load | full-sequence logits `[1, seq, vocab]` FCR | single output `[1,1,vocab]` NHWC via last-position slice |
+| Same prompt, different results between host-driven and server-driven runs | BOS/prepend divergence between tokenizers | pin ids explicitly; dump server-side ids and assert equality ([[Runtime-Pitfalls]]) |
+
+## Device / host
+
+| Symptom | Cause | Fix |
+|---|---|---|
+| Session accept fails with interrupt/ioctl error after a while | host-side EINTR issue on long-lived processes | retry in a fresh process (`runtime/genai_generate.py` does this) |
+| Device unreachable, stuck in low-power state | degraded PCIe state | FULL POWER CYCLE of the host. Do not loop software rescan/probe — it can wedge the whole system |
+| OOM loading a multi-GB HEF on a small board | whole-file reads | bounded seek+read per resource (`hef_audit.py` shows how) |
+| hailo-ollama doesn't see the new model | manifests are scanned at startup only | restart `hailo-ollama serve` after registering |
+
+## Generation quality
+
+| Symptom | Meaning | Where to go |
+|---|---|---|
+| Incoherent beyond 1–2 generated tokens, prefill exact | the known open cache-read issue | [[Open-Issue-TBT-Cache-Reads]] |
+| Coherent via base scope but word salad via genai | consistent with the open issue; also re-check tokenizer/BOS | [[Open-Issue-TBT-Cache-Reads]] + [[Runtime-Pitfalls]] |
+| Real words but wrong language/domain | wrong embedded tokenizer or wrong embedding table attached | [[Anatomy-of-an-LLM-HEF]] checklist |
