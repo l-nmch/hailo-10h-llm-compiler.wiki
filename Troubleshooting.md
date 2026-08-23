@@ -27,6 +27,7 @@ If you hit a new one, add it here.
 | Nonsense token ids regardless of prompt | graph has no `lm_head` — runtime argmaxes raw output over hidden dims | append explicit lm_head matmul (finding 1) |
 | Output shape/format mismatch at load | full-sequence logits `[1, seq, vocab]` FCR | single output `[1,1,vocab]` NHWC via last-position slice |
 | Same prompt, different results between host-driven and server-driven runs | BOS/prepend divergence between tokenizers | pin ids explicitly; dump server-side ids and assert equality ([[Runtime-Pitfalls]]) |
+| `genai.LLM()`/hailo-ollama loads but is unstable or fails with a HEF that passes every structural check | the HEF exposes a third (base-scope) network group — three networks on the chip instead of two degrade runtime reliability | recompile without it (the default); keep `model_basescope.hef` (`s6_compile_hef.py --include-base-scope`) for out-of-runtime diagnostics only ([[Anatomy-of-an-LLM-HEF]]) |
 
 ## Device / host
 

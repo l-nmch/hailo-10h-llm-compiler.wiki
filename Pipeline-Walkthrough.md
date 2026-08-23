@@ -77,6 +77,13 @@ Declares the two network groups by exact name and compiles
 (`compiler_optimization_level=0`). Includes a host-side paths workaround
 for non-release SDK installs.
 
+Optional: `--include-base-scope` also exposes the unduplicated base scope
+as a third network group and writes the result to `model_basescope.hef`
+instead of `model.hef` — that is what
+`runtime/diagnostics/generate_base_scope.py` needs for cache-free greedy
+generation. **Diagnostics only**: a three-group HEF tends to break
+hailo-ollama / `genai.LLM()` (see [[Anatomy-of-an-LLM-HEF]]).
+
 **Gate:** HEF bytes out; verify offline with `hef_audit.py` +
 `hailortcli parse-hef` before shipping to the device.
 

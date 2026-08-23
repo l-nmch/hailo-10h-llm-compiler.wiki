@@ -28,6 +28,22 @@ Both are full copies of the model graph, wired to a shared on-device
 KV-cache created by DFC from `set_kv_cache_global_params(prefill_size,
 cache_size)`.
 
+**Why exactly two.** The official compile recipe declares only these two
+groups: the `.alls` extracted from the official
+`qwen2_1.5b_instruct.q.har` contains just these two `network_group()`
+calls, and every official HEF audited shows the same shape. The KV-cache
+duplication also leaves an *unduplicated* base scope in the graph, and
+nothing stops you from exposing it as a third group
+(`<scope> = network_group([<scope>])`) — `s6_compile_hef.py
+--include-base-scope` does exactly that and writes a separate
+`model_basescope.hef`. Such a HEF enables cache-free greedy generation by
+full-prefix recomputation (`runtime/diagnostics/generate_base_scope.py`),
+which is invaluable as a control test and as a coherent fallback for short
+texts. But **this variant tends to break hailo-ollama and `genai.LLM()`**:
+three simultaneous networks on the chip instead of two degrade runtime
+reliability. Keep it strictly for out-of-runtime diagnostics — never deploy
+a base-scope HEF through the genai stack.
+
 ## 2. The six-input contract
 
 Every group exposes exactly these inputs (names are suffix-matched by the
