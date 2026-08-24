@@ -17,7 +17,11 @@ mattered:
    official recipes disable it; we had it silently enabled by default.
 2. No `bias_correction`, no `adaround` — we had added them; official
    recipes use neither.
-3. `optimization_level=0` — higher levels silently re-enable 1 and 2.
+3. `optimization_level=0` — higher levels silently re-enable 1 and 2, and
+   on at least one graph shape hit a hard crash instead of a silent
+   change (`AccelerasInitializationError`, missing activation histogram
+   on a softmax `reduce_sum` — see `sdk-behavior-notes.md` in the main
+   repo). Another reason this is load-bearing, not a style preference.
 
 The combination produced the project's first exactly-correct next-token
 argmax on real hardware. Everything else in the recipe is plumbing around
