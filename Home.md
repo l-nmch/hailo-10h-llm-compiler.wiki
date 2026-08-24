@@ -39,6 +39,10 @@ sidebar
 → [[Anatomy-of-an-LLM-HEF]] → [[Host-Side-Input-Construction]] →
 [[Quantization-Deep-Dive]] → [[Investigation-Chronicle]]
 
+**I want an embedding/encoder model, not a causal LLM**
+→ [[Encoder-Models]] — a validated side-path, out of this project's main
+scope
+
 ## Where the authoritative material lives
 
 This wiki is explanatory. The canonical artifacts are in the main
