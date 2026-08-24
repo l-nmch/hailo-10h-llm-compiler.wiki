@@ -9,6 +9,7 @@
 
 **Understand**
 - [[Anatomy-of-an-LLM-HEF]]
+- [[HEF-Contract-Evidence]]
 - [[Host-Side-Input-Construction]]
 - [[Quantization-Deep-Dive]]
 - [[Glossary]]

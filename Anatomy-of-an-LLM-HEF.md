@@ -3,7 +3,9 @@
 What a Hailo-10H LLM HEF must contain for the genai runtime (and therefore
 hailo-ollama) to accept and serve it. This is the contract we reverse-
 documented; every item below is enforced by some part of
-[`pipeline/`](../tree/main/pipeline).
+[`pipeline/`](../tree/main/pipeline). For the underlying evidence — exact
+HailoRT source citations and a corpus-wide comparison across seven
+official HEFs — see [[HEF-Contract-Evidence]].
 
 A "plain" vision-style HEF is rejected by `genai.LLM`. An **LLM HEF is
 self-contained**: it embeds everything the server needs to tokenize,
