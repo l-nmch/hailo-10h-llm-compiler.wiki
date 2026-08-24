@@ -71,7 +71,7 @@ hef_audit.py model.hef                    # structure + embedded resources
 generate_base_scope.py --hef … --wte …    # coherent? model+quant are fine
 manual_prefill_tbt_test.py --reference …  # localize prefill vs tbt
 genai_generate.py --hef … --prompt "…"    # full runtime path
-register_hailo_ollama.py … && hailo-ollama run <family>:<tag>
+register_hailo_ollama.py … && hailo-ollama, then generate via its REST API using <family>:<tag> as the model name
 ```
 
 Interpretation table: prefill exact + tbt degraded → cache-read territory
