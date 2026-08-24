@@ -34,6 +34,13 @@ load, PCIe surprise):
 
 ## Small-host memory discipline
 
+Never run two GPU `optimize()`/`adaround` jobs in parallel on the same
+host, even though they're GPU-bound: host RAM, not VRAM, is the limiting
+resource during quantization ([[Quantization-Deep-Dive]] explains why —
+multiple full-precision representations × duplicated scopes). Two
+parallel jobs have saturated host RAM badly enough to make SSH itself
+briefly unreachable. Chain quantization jobs sequentially instead.
+
 Multi-GB HEFs must never be slurped into RAM on memory-constrained hosts.
 Two patterns that work everywhere:
 
@@ -42,6 +49,27 @@ Two patterns that work everywhere:
   parses the HEF's public-format header to find offsets);
 - structural queries through path-mode APIs, which HailoRT streams
   efficiently.
+
+## Opaque client-side errors: check the device's own logs first
+
+The Hailo-10H runs its own firmware with an embedded mini-Linux (visible
+in `dmesg` as `u-boot-spl.bin` / `fitImage` / `image-fs` loaded by the PCIe
+driver at boot). A generic client-side error — a timeout, a vague failure
+code, a hang — can hide a specific, immediately-legible error that only
+exists in that firmware's own logs:
+
+```bash
+hailortcli logs runtime          # LLM/inference server logs — start here
+hailortcli logs system_control    # control-plane / configuration logs
+hailortcli logs nnc                # neural network core logs
+```
+
+Run this before hypothesizing from client-visible symptoms alone (file
+size, PCIe throughput, retry logic) — the device can fail immediately and
+specifically, then have its own generic timeout/error path fire seconds
+later, which is the only thing the client ever reports. Chasing
+client-side symptoms first has cost real time on this project more than
+once.
 
 ## Tokenizer identity and the BOS trap
 

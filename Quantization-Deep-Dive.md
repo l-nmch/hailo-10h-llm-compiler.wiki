@@ -72,6 +72,18 @@ backend, which:
 | uncapped optimize memory | workstation OOM | `docker run --memory=24g` on 32 GB hosts |
 | torch replaced by dependency resolution | ROCm/CUDA mismatch chaos | install platform torch FIRST, then wheel with `--no-deps`, then remaining deps |
 
+## Unexploited: Layer Noise Analysis
+
+DFC ships a `Layer Noise Analysis` checker (source class `HailoQuantAnalyzer`)
+that infers the model both natively and quantized and reports per-layer
+SNR. It's read-only diagnostics — it computes statistics into a work
+directory and does not write back into the model, so enabling it cannot
+change the resulting `.Q.HAR`. Never run on this project; worth doing
+before the next round on the cache-read issue, in case one layer is a
+disproportionate noise contributor. See
+[docs/status.md](../blob/main/docs/status.md) "What would move the needle
+next".
+
 ## What you cannot verify locally
 
 The quantized emulator (`SDK_QUANTIZED`) is structurally broken on
