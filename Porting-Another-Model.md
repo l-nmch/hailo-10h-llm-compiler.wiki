@@ -20,6 +20,25 @@ Known-blocked at parse: architectures with QK-Norm or other non-standard
 normalization inside attention. If `s2_parse_har.py` dies on an op pattern,
 the architecture is out of scope until the exporter grows that support.
 
+**Fused-QKV architectures (GPT-2/OPT-style).** The parser rejects a native
+fused `c_attn`-style attention block (one Conv1D/Linear projecting to
+`3 × hidden`, then split) — attempts to parse it needed repeated
+simplification retries and still never produced a HAR. Splitting the
+fused projection into three independent Q/K/V matmuls before export (one
+matmul per projection, mirroring the LLaMA2-style separate-projection
+shape this pipeline already targets) parsed cleanly on the first attempt,
+no retry needed. If your model fuses QKV, split it at export time rather
+than trying to get the parser to recognize the fused pattern.
+
+**Qwen2-family checkpoints** hit two parse-time blockers distinct from the
+QK-Norm story above: `onnxsim` fails outright on the large
+externally-stored ONNX export (`RuntimeError: model with IR version >= 3
+must specify opset_import for ONNX`), and — past that — the parser's
+normalization-conversion pass crashes with a broadcast-shape mismatch
+between a per-vocabulary-size and a per-hidden-size tensor. Neither was
+resolved; treat Qwen2 as blocked at parse for a different reason than
+Qwen3's QK-Norm.
+
 Also check: tokenizer has a BOS/EOS you can pin; hidden size divisible by
 head count; context geometry fits your `SEQ`.
 
