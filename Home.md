@@ -51,6 +51,8 @@ repository:
 | Terminology reference | [`docs/terminology.md`](../blob/main/docs/terminology.md) |
 | Honest current state | [`docs/status.md`](../blob/main/docs/status.md) |
 | External links | [`docs/references.md`](../blob/main/docs/references.md) |
+| Ground rules + working patterns for picking this up | [`CLAUDE.md`](../blob/main/CLAUDE.md) |
+| Playbooks (writing a finding, preflight checks, device-level debugging) | [`.claude/skills/`](../tree/main/.claude/skills) |
 
 ## Contributing to the wiki
 
