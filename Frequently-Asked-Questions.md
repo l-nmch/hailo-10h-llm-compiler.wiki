@@ -2,15 +2,16 @@
 
 ## Can I compile MY model?
 
-If it is **LLaMA2-style** (RMSNorm, SwiGLU, RoPE, optional GQA, untied
-embeddings) — yes: adjust the constants in `pipeline/config.py` and follow
-[[Porting-Another-Model]].
+If it is **LLaMA2-style** (RMSNorm, SwiGLU, RoPE, optional GQA, tied or
+untied embeddings) or **Qwen3-style** (the same, plus QK-Norm) — yes: pass
+`--model <hf-id>` to step 1, which derives the architecture constants
+automatically; see [[Porting-Another-Model]] for the eligibility screen
+and known exceptions.
 
-If it uses other normalization (QK-Norm), tied embeddings, sliding-window
-attention, or non-RoPE positions — expect parser/exporter work first. We
-documented one architecture family being blocked at the parse stage by its
-normalization pattern; the exporter in step 1 only implements the
-LLaMA2-style block.
+If it uses sliding-window attention, non-RoPE positions, or some other
+non-standard normalization we haven't seen yet — expect parser/exporter
+work first. [[Porting-Another-Model]] documents the specific architecture
+families still blocked and why.
 
 ## Do I need a GPU?
 

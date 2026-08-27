@@ -8,7 +8,7 @@ If you hit a new one, add it here.
 | Symptom | Cause | Fix |
 |---|---|---|
 | `UnsupportedShuffleLayerError` at parse | exporter emitted `repeat_interleave`/`Expand` (native torch shuffles) | matmul-trick reimplementation — see `pipeline/s1_export_onnx.py` |
-| Parse fails on custom normalization (e.g. QK-Norm architectures) | op pattern unsupported by the parser | pick an LLaMA2-style model; RMSNorm+RoPE+GQA is the validated path |
+| Parse fails on custom normalization | op pattern unsupported by the parser | QK-Norm (Qwen3-style) is now supported — see [[Porting-Another-Model]]; other non-standard normalization still needs exporter work |
 | "Unknown layer" when loading a HAR | internal acceleras layers not Keras-registered in your process | import `pipeline/config.py` and call `register_acceleras_layers()` first |
 | lm_head / big matmul: "Agent infeasible" placement failure | logits computed for all positions → effective batch too large | slice to last position before the projection (`x[:, -1:, :]`) |
 | `"Input tiles must be trivial for MAC EWAdd"` | tried `input_tiles` to broadcast the mask | eliminate the broadcast instead — wire mask consumers directly to `input_layer2` |

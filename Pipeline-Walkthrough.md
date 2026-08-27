@@ -11,7 +11,11 @@ HF checkpoint ──s1──► ONNX ──s2──► parsed HAR ──s3──
 ```
 
 All scripts read/write `$DFC_WORKDIR` only; every step re-runs
-independently; shared constants live in `pipeline/config.py`.
+independently. Shared constants live in `pipeline/config.py`; pass
+`--model <hf-id>` to step 1 to derive them from a checkpoint instead of
+the validated TinyStories default — steps 2-6 pick the result up
+automatically from `$DFC_WORKDIR/run_config.json` (see
+[[Porting-Another-Model]] §1).
 
 ## s1 — Export with contract fixes baked in
 

@@ -16,7 +16,13 @@ mattered:
 1. `pre_quantization_optimization(ew_add_fusing, policy=disabled)` — the
    official recipes disable it; we had it silently enabled by default.
 2. No `bias_correction`, no `adaround` — we had added them; official
-   recipes use neither.
+   recipes use neither. **Later superseded**: `bias_correction` alone
+   (not combined with `adaround`/`finetune`) turned out to measurably
+   *improve* cosine over this argmax-correctness baseline — see the
+   ablation table in `quantization-recipe.md`. It's back in the recipe,
+   with `use_saitama=True`/`device=cuda` set directly on the
+   `bias_correction` directive (the global calibration setting alone
+   isn't enough — it silently falls back to CPU otherwise).
 3. `optimization_level=0` — higher levels silently re-enable 1 and 2, and
    on at least one graph shape hit a hard crash instead of a silent
    change (`AccelerasInitializationError`, missing activation histogram
