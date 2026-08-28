@@ -17,6 +17,15 @@ The step-1 exporter implements exactly this block:
 - q/k/v projection biases, if the architecture declares them (Qwen2-style
   models do; LLaMA/Qwen3-style ones don't) — read when present, zero
   tensors otherwise, so `forward()` stays an unconditional add either way
+- Sliding-window attention (Mistral-style, uniform across all layers) —
+  needs **zero exporter changes**: this pipeline's mask is entirely
+  host-computed, fed identically to every layer as raw additive data,
+  so the exported graph has no structural dependency on masking policy
+  at all. Verified end to end (compile, hailo-ollama, live `genai`
+  response) on `Locutusque/TinyMistral-248M`. Gemma-2/3's per-layer
+  *alternating* local/global pattern is a different, harder problem
+  (different layers need different mask content simultaneously) and
+  remains unattempted — see `sliding-window-attention.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
 detects `self_attn.q_norm`/`k_norm` submodules and applies per-head
@@ -108,14 +117,16 @@ and `google/gemma-3-270m` still fail, but for reasons independent of
 tying: SmolLM2-135M has 30 layers, the exact depth that hit the native
 compiler's physical memory wall in an earlier attempt (see "`Memory units
 capacity exceeded`" in `sdk-behavior-notes.md`) — not a quick-win
-candidate. Gemma-3 fails on two more independent axes beyond tying: it
-declares
-`head_dim` explicitly unequal to `hidden_size / num_attention_heads`
-(this pipeline's RoPE/tiling matrices assume equality — a real structural
-mismatch, not a config tweak), and it alternates sliding-window/global
-attention every few layers (this pipeline assumes one uniform causal
-mask throughout). Out of scope until the exporter is redesigned around
-per-layer attention patterns, not a candidate for an incremental fix.
+candidate. Gemma-3 used to fail on two more independent axes beyond
+tying — `head_dim` explicitly unequal to `hidden_size /
+num_attention_heads` (now fixed, see the eligibility screen above) and
+its alternating sliding-window/global attention every few layers. The
+alternating pattern remains genuinely unsupported (see the eligibility
+screen's sliding-window note): unlike Mistral's uniform window, Gemma
+needs different mask *content* simultaneously wired to different layer
+groups, which this pipeline's single shared mask input can't express
+without a redesign. `google/gemma-3-270m` is also gated on Hugging
+Face, unlike the Mistral checkpoint used to validate uniform windowing.
 
 **Fused-QKV architectures (GPT-2/OPT-style).** The parser rejects a native
 fused `c_attn`-style attention block (one Conv1D/Linear projecting to
