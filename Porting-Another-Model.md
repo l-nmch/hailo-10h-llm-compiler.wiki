@@ -25,7 +25,12 @@ The step-1 exporter implements exactly this block:
   response) on `Locutusque/TinyMistral-248M`. Gemma-2/3's per-layer
   *alternating* local/global pattern is a different, harder problem
   (different layers need different mask content simultaneously) and
-  remains unattempted — see `sliding-window-attention.md`.
+  remains unattempted — see `sliding-window-attention.md`. That same
+  checkpoint's **base-scope (no-cache) generation degenerates** to
+  constant token repetition on hardware (float32 HF, same prompt, is
+  coherent) — a new, unconfirmed-cause issue, most likely connected to
+  it being the first checkpoint whose lm_head lands on the sharding
+  `N=2` special case; see `tinymistral-base-scope-degenerate.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
 detects `self_attn.q_norm`/`k_norm` submodules and applies per-head
