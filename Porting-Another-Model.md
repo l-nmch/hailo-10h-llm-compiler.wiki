@@ -44,24 +44,34 @@ real checkpoints: `Qwen/Qwen3-0.6B` (28 layers, cosine 0.974 at step 1)
 and `tabularisai/Qwen3-0.3B-distil` (14 layers, cosine 0.992) — both
 `head_dim=128 != hidden/nhead`.
 
-**Large-vocabulary `lm_head` (step 6) used to be the real blocker for the
-Qwen3 family** — not QK-Norm or `head_dim`, both proven correct through
-quantization above — and is now fixed. Every real Qwen3 checkpoint shares
-Qwen's ~152K-token tokenizer regardless of model size; this pipeline's
-`lm_head` export is one monolithic `[HIDDEN, VOCAB]` matmul, which used
-to fail placement (`Agent infeasible`) at that width, independent of
-model depth/hidden. Root cause identified by inspecting an official
-Hailo `Qwen2.5-1.5B-Instruct.hef` directly: it doesn't use one output
-tensor either — it shards the vocabulary into four separate ~38K-wide
-output convs (`block29__conv1..4`), concatenated host-side. Step 6 now
-does the equivalent automatically via the DFC's native `defuse(layer, N)`
-model-script command — no export-side changes needed, and the split is
-fully transparent to genai/hailo-ollama (the compiler reconcatenates the
-shards back into one logical output). See
-`large-vocab-lm-head-sharding.md` for the full writeup, including how
-`N` is chosen (`config.LM_HEAD_SHARDS`, derived from `VOCAB` and
-`LM_HEAD_MAX_SHARD_WIDTH`) — too coarse an `N` fails compilation
-(`required too many SCs`), so this may need retuning per checkpoint.
+**Large-vocabulary `lm_head` remains the real blocker for the Qwen
+family, and is now believed likely unfixable on this DFC version** — not
+QK-Norm, `head_dim`, or q/k/v biases, all proven correct above. Every
+real Qwen2/2.5/3 checkpoint shares Qwen's ~152K-token tokenizer
+regardless of model size; this pipeline's `lm_head` export is one
+monolithic `[HIDDEN, VOCAB]` matmul, which fails placement (`Agent
+infeasible`) at that width, independent of model depth/hidden. An
+official Hailo `Qwen2.5-1.5B-Instruct.hef` doesn't use one output tensor
+either — it shards the vocabulary into four separate ~38K-wide output
+convs, concatenated host-side (no on-chip merge at all).
+
+Three independently-built fixes were tried to reproduce that: (1)
+sharding at ONNX-export time, (2) the DFC's native `defuse(layer, N)`
+model-script command, (3) a pre-quantization HN/weights surgery
+mirroring the official recipe exactly (genuinely separate output convs,
+no on-chip concat). **All three hit the identical DFC-internal bug**:
+`s3_surgery_and_resources.py`'s post-fuser step crashes unconditionally
+once the split's shared ancestor (the final RMSNorm) fans out to ≥3
+independent successors — confirmed by bisection on a fast, minimal
+checkpoint (`N=2` quantizes cleanly, `N=3` and `N=5` both crash
+identically). Combined with a ~32K-38K-wide per-shard placement ceiling
+(corroborated by the official HEF's own output width), `N=2` shards of a
+152K-token vocabulary are far too wide to place, and `N≥3` always
+crashes the fuser — **no value of `N` satisfies both constraints for a
+real Qwen-scale vocabulary**. See `large-vocab-lm-head-sharding.md` for
+the full investigation and untried next leads (a distinct
+attention-block-specific `defuse_type=MHA` directive, reporting the bug
+upstream, or duplicating the shared RMSNorm itself before splitting).
 
 Quantizing a real (non-toy) Qwen3 checkpoint also needs more RAM than
 this pipeline's smaller validated checkpoints — each layer effectively
@@ -74,14 +84,15 @@ than 56 GB and was not pursued further; `tabularisai/Qwen3-0.3B-distil`
 recipe — if testing a real Qwen3 checkpoint, prefer fewer layers over
 more, independent of the vocab-sharding fix above.
 
-**A second, deeper wall was found past the lm_head fix on a real
-24-layer checkpoint** (`Qwen2.5-0.5B-Instruct`): step 6 fails
-compilation of `__tbt` specifically with a deterministic
-context-partition topology error (a handful of the first layers'
-RoPE/mask-consuming ops placed in an earlier partition bucket than the
-shared inputs they read from) — confirmed unaffected by lm_head shard
-count, `compiler_optimization_level`, or every `context_switch_param`
-tuning knob tried. Not yet resolved; see
+**A second, deeper wall was also found on a real 24-layer checkpoint**
+(`Qwen2.5-0.5B-Instruct`) while investigating the lm_head problem via
+the (now-abandoned) `defuse()` path: step 6 failed compilation of
+`__tbt` specifically with a deterministic context-partition topology
+error (a handful of the first layers' RoPE/mask-consuming ops placed in
+an earlier partition bucket than the shared inputs they read from) —
+confirmed unaffected by lm_head shard count, `compiler_optimization_level`,
+or every `context_switch_param` tuning knob tried. Not yet resolved,
+and moot until the lm_head wall above is; see
 `large-body-multicontext-topology.md` for the full investigation. Real
 checkpoints at 14 layers or fewer (validated: `tabularisai/Qwen3-0.3B-distil`)
 haven't hit this — if porting a deep model, budget for this as a
@@ -247,5 +258,6 @@ evidence, is not a validated finding.
 
 Validated end-to-end at 25M params. Scaling up changes nothing structural,
 but budget: calibration memory (cap the container), compile time (the
-lm_head still dominates placement search even sharded via `defuse()`),
+lm_head dominates placement search, and remains unplaceable at all for
+Qwen-scale vocabularies — see above),
 and HEF size vs your host RAM discipline ([[Runtime-Pitfalls]]).
