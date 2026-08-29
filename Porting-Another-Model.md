@@ -30,9 +30,12 @@ The step-1 exporter implements exactly this block:
   constant token repetition on hardware (float32 HF, same prompt, is
   coherent). Directly isolated by forcing the same lm_head-splitting
   surgery onto the always-coherent TinyStories baseline — still fully
-  coherent there, clearing the surgery as the cause. Checkpoint
-  scale/GQA ratio are now the leading suspects; root cause still open —
-  see `tinymistral-base-scope-degenerate.md`.
+  coherent there, clearing the surgery as the cause. Reproduced on a
+  second, independent checkpoint (`SmolLM2-135M`, see below) with the
+  identical failure signature. **Every degraded checkpoint has a
+  non-power-of-2 GQA ratio (`NREP` 3/4/7); every coherent one has
+  `NREP` 1/2** — the strongest lead so far, root cause still open — see
+  `tinymistral-base-scope-degenerate.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
 detects `self_attn.q_norm`/`k_norm` submodules and applies per-head
@@ -120,11 +123,14 @@ exporter grows that specific support.
 step 2 (`SDK_NATIVE`) 0.998064 — a known benign drift for this model's
 scale (see `sdk-native-cosine-drift.md`), needs `--cosine-min 0.99` — and
 a full HEF compiles cleanly through step 6. `HuggingFaceTB/SmolLM2-135M`
-and `google/gemma-3-270m` still fail, but for reasons independent of
-tying: SmolLM2-135M has 30 layers, the exact depth that hit the native
-compiler's physical memory wall in an earlier attempt (see "`Memory units
-capacity exceeded`" in `sdk-behavior-notes.md`) — not a quick-win
-candidate. Gemma-3 used to fail on two more independent axes beyond
+**now compiles cleanly too** (30 layers, `NREP=3`, `VOCAB=49152`
+needing lm_head sharding) — the older "30-layer memory wall" (see
+"`Memory units capacity exceeded`" in `sdk-behavior-notes.md`) no
+longer reproduces with this project's current recipe/memory discipline.
+Its base-scope generation degenerates on hardware, though — see the
+GQA-ratio note below (`tinymistral-base-scope-degenerate.md`).
+`google/gemma-3-270m` still fails, for reasons independent of tying.
+Gemma-3 used to fail on two more independent axes beyond
 tying — `head_dim` explicitly unequal to `hidden_size /
 num_attention_heads` (now fixed, see the eligibility screen above) and
 its alternating sliding-window/global attention every few layers. The
