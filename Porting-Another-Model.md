@@ -28,9 +28,11 @@ The step-1 exporter implements exactly this block:
   remains unattempted — see `sliding-window-attention.md`. That same
   checkpoint's **base-scope (no-cache) generation degenerates** to
   constant token repetition on hardware (float32 HF, same prompt, is
-  coherent) — a new, unconfirmed-cause issue, most likely connected to
-  it being the first checkpoint whose lm_head lands on the sharding
-  `N=2` special case; see `tinymistral-base-scope-degenerate.md`.
+  coherent). Directly isolated by forcing the same lm_head-splitting
+  surgery onto the always-coherent TinyStories baseline — still fully
+  coherent there, clearing the surgery as the cause. Checkpoint
+  scale/GQA ratio are now the leading suspects; root cause still open —
+  see `tinymistral-base-scope-degenerate.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
 detects `self_attn.q_norm`/`k_norm` submodules and applies per-head
