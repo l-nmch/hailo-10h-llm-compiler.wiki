@@ -30,11 +30,13 @@ The step-1 exporter implements exactly this block:
   constant token repetition on hardware (float32 HF, same prompt, is
   coherent). Directly isolated by forcing the same lm_head-splitting
   surgery onto the always-coherent TinyStories baseline — still fully
-  coherent there, clearing the surgery as the cause. Reproduced on a
-  second, independent checkpoint (`SmolLM2-135M`, see below) with the
-  identical failure signature. **Every degraded checkpoint has a
-  non-power-of-2 GQA ratio (`NREP` 3/4/7); every coherent one has
-  `NREP` 1/2** — the strongest lead so far, root cause still open — see
+  coherent there, clearing the surgery as the cause. Reproduced on two
+  more independent checkpoints (`SmolLM2-135M`, `Felladrin/Llama-160M-
+  Chat-v1`) with the identical failure signature — the Felladrin test
+  (`NREP=1`, pure MHA) also refuted an earlier GQA-ratio hypothesis.
+  **Every degraded checkpoint has `NLAYERS≥12`; the only coherent one
+  has `NLAYERS=4`** — depth/hidden scale is now the leading lead, root
+  cause still open — see
   `tinymistral-base-scope-degenerate.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
