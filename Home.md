@@ -5,25 +5,37 @@ This wiki carries the knowledge that surrounds the code in the main
 repository: how the pieces fit, why they are the way they are, what broke
 along the way, and what is still broken.
 
-> **Status: research preview.** The full compile pipeline works and prefill
-> inference is numerically faithful on hardware. One open issue remains —
-> degraded multi-token generation through the KV-cache path — tracked in
-> [[Open-Issue-TBT-Cache-Reads]].
+> **Status: research preview.** The full compile pipeline works, generalized
+> to accept `--model <hf-id>` (any checkpoint that passes the eligibility
+> screen in [[Porting-Another-Model]] — validated on LLaMA2, Qwen2/2.5,
+> Qwen3, and Mistral architectures, 15M–500M parameters), and prefill
+> inference is numerically faithful on hardware for the small, original
+> TinyStories checkpoint. Two open issues remain: degraded multi-token
+> generation through the KV-cache path
+> ([[Open-Issue-TBT-Cache-Reads]]), and a separate real-hardware fidelity
+> gap on deeper/larger-hidden checkpoints (`NLAYERS ≥ 12`) affecting both
+> prefill and cache-free base-scope generation — see
+> `tinymistral-base-scope-degenerate.md` in the main repo's
+> `docs/findings/` for the investigation so far.
 
 ## What you can do with this project today
 
-1. **Compile** a Hugging Face checkpoint (LLaMA2-style, e.g.
-   TinyStories-LLaMA2-25M) into a self-contained HEF using the six-step
-   pipeline in [`pipeline/`](../tree/main/pipeline) of the main repository.
-   Start with [[Pipeline-Walkthrough]].
+1. **Compile** a Hugging Face checkpoint — the original small TinyStories
+   default, or any checkpoint of your own that passes the eligibility
+   screen (LLaMA2-shaped attention: RMSNorm + RoPE + SwiGLU MLP +
+   GQA-or-MHA) — into a self-contained HEF using the six-step pipeline in
+   [`pipeline/`](../tree/main/pipeline) of the main repository. Start with
+   [[Pipeline-Walkthrough]] for the default checkpoint, or
+   [[Porting-Another-Model]] for `--model <hf-id>`.
 2. **Run it** three ways: hailo-ollama (server), the `genai.LLM` Python
-   API, or a raw base-scope greedy loop that already generates coherent
-   English on hardware. See [[Setup-and-Bring-Up]].
+   API, or a raw base-scope greedy loop — coherent on hardware for small
+   (≤4-layer) checkpoints, degraded on deeper ones (see the status note
+   above). See [[Setup-and-Bring-Up]].
 3. **Debug** anything that misbehaves with the diagnostics toolkit — start
    from [[Troubleshooting]].
-4. **Attack the open issue** — the single blocker between "works" and
-   "useful generations". Everything we know is in
-   [[Open-Issue-TBT-Cache-Reads]].
+4. **Attack an open issue** — the KV-cache read bug
+   ([[Open-Issue-TBT-Cache-Reads]]) or the depth/hidden-scale fidelity gap
+   (see the main repo's `docs/findings/tinymistral-base-scope-degenerate.md`).
 
 ## Reading orders
 
