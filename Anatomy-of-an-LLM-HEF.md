@@ -23,12 +23,14 @@ The compile script must declare exactly:
 
 | Group | Role | Runs |
 |---|---|---|
-| `<scope>__prefill` | whole prompt block at once | once per prompt (here 16 positions) |
+| `<scope>__prefill` | whole prompt block at once | once per prompt (here 32 positions) |
 | `<scope>__tbt` | one token per run | once per generated token |
 
 Both are full copies of the model graph, wired to a shared on-device
 KV-cache created by DFC from `set_kv_cache_global_params(prefill_size,
-cache_size)`.
+cache_size)`. HailoRT manages that cache as a ring of one-token entries
+shared by both groups, so its memory layout must be token-major in both —
+which the compile step enforces explicitly ([[KV-Cache-Memory-Layout]]).
 
 **Why exactly two.** The official compile recipe declares only these two
 groups: the `.alls` extracted from the official
@@ -104,12 +106,12 @@ the public HailoRT sources):
     "temperature": 0.7, "top_p": 0.9, "top_k": 50,
     "repetition_penalty": 1.1, "do_sample": true
   },
-  "chat_template": "{% for message in messages %}…{% endfor %}",
+  "chat_template": "<s>{% for message in messages %}…{% endfor %}",
   "pre_process_params": {
     "num_attention_heads": 16,
     "num_key_value_heads": 8,
-    "kv_cache_size": 24,
-    "prefill_input_tokens_count": 16
+    "kv_cache_size": 128,
+    "prefill_input_tokens_count": 32
   },
   "input_layers_names_suffixes": {
     "embeddings": "input_layer1", "attention_mask": "input_layer2",

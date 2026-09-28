@@ -17,7 +17,7 @@
 **Debug**
 - [[Troubleshooting]]
 - [[Runtime-Pitfalls]]
-- [[Open-Issue-TBT-Cache-Reads]]
+- [[KV-Cache-Memory-Layout]]
 
 **Go further**
 - [[Porting-Another-Model]]

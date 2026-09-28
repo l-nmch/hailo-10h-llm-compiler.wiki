@@ -82,16 +82,39 @@ When comparing host-driven vs server-driven runs: dump the server's
 effective token ids first (its logs include them) and assert equality with
 yours before drawing any model-level conclusion.
 
+### How the genai server really uses `tokenizer.json`
+
+Two behaviors, both handled by `server_tokenizer()` in step 3:
+
+- **It ignores the post-processor.** LLaMA-style tokenizers add BOS through
+  a `TemplateProcessing` post-processor, which the server never applies —
+  prompts arrive without BOS. Step 3 puts the BOS text at the start of the
+  `chat_template` instead. (Quick check on an existing HEF: prefix your
+  prompt with a literal `<s>` — if the output improves, BOS was missing.)
+- **It detokenizes one token at a time.** The LLaMA decoder ends with a
+  `Strip` of one leading space; applied per token, it deletes the space
+  before every word (`Shewasalways…`). Step 3 drops the `Strip` step.
+
 ## hailo-ollama operational notes
 
 - Manifests are scanned **at startup only** — restart the server after
   registering a model.
 - The model store is content-addressed by the HEF's sha256; the manifest
   just points at the hash. Re-registering identical bytes is a no-op.
-- Generation parameters (temperature/top-p/stop tokens) come from the
-  HEF's embedded `hailo-config.json`, not from client requests — tune them
-  at compile time (or hot-patch, see
-  [`hotpatch_hailo_config.py`](../blob/main/runtime/diagnostics/hotpatch_hailo_config.py)).
+- Default generation parameters (temperature/top-p/top-k/repetition
+  penalty) come from the HEF's embedded `hailo-config.json` (tune at compile
+  time or hot-patch, see
+  [`hotpatch_hailo_config.py`](../blob/main/runtime/diagnostics/hotpatch_hailo_config.py));
+  the `options` of an `/api/generate` request override them — e.g.
+  `{"temperature": 0.01, "top_k": 1, "repetition_penalty": 1.0}` gives
+  deterministic greedy output. A temperature of exactly 0 has been reported
+  (community forum, HailoRT 5.3.0) to be rejected — use a small positive
+  value.
+- The server decides per request whether it continues the previous
+  conversation ("Continuation detected" in its log) or starts over ("New
+  conversation, clearing context"); either way prompt + answer must fit in
+  the compiled KV-cache size (`--seq`), beyond which it warns that the
+  context is full.
 
 ## Version alignment
 

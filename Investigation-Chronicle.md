@@ -94,9 +94,8 @@ time — an exactly-correct next-token argmax on silicon after prefill.
 A tokenizer/BOS divergence explained some host-vs-server discordance
 ([[Runtime-Pitfalls]]).
 
-What remained — and remains — is the read-back: cache writes are
-near-perfect, cache reads come back ~30% structurally zeroed. Everything
-known is consolidated in [[Open-Issue-TBT-Cache-Reads]].
+What remained was the read-back: cache writes looked near-perfect, cache
+reads came back ~30% structurally zeroed — until phase 7.
 
 **Meta-lesson:** the bug that survives is always behind the newest layer
 you haven't probed yet. Inputs: probed. Outputs: probed. Writes: probed.
@@ -110,6 +109,36 @@ hot-patching (config fixes without recompiles), subprocess-isolated
 generation (surviving the interrupt issue, [[Runtime-Pitfalls]]), the
 Docker toolchain images (NVIDIA + AMD), and finally this repository and
 wiki, so the next person starts at phase 4 knowledge instead of phase 1.
+
+## Phase 7 — The read-back, solved
+
+The breakthrough came from reading a *compile* script, not a runtime log.
+An official quantized LLM archive (downloadable from a URL cited in the
+DFC's own LoRA tutorial notebook) carries Hailo's graph and compile
+scripts. Diffing its KV-cache structure against ours showed two things:
+official graphs cache K/V un-expanded (GQA done inside the matmul), and
+their compile script wraps **every** cache edge in an explicit
+`tf_rgb` ↔ `hailo_rgb` format conversion.
+
+The un-expanded cache alone did not fix anything. A new probe
+(`kv_greedy.py`) then separated the two halves of a tbt step: masking the
+whole cache gave cosine 0.9975 vs float32, reading it gave ~0.85 — the
+graph was right, the *cache content as read* was not. Probing one cache
+entry at a time showed each entry holding a mix of several tokens: a
+layout mismatch between the group that writes the ring (`__prefill`) and
+the one that reads it (`__tbt`). Adding the official-style conversions to
+both groups made KV-cache generation match float32 token for token; two
+server-side tokenizer quirks (no BOS, per-token detokenization eating
+spaces) were the last step to coherent hailo-ollama output. Full story:
+[[KV-Cache-Memory-Layout]].
+
+The old "~30% zeroed columns" turned out to be the not-yet-written ring
+entries viewed through the same mix-up — a real observation, read the
+wrong way for a long time.
+
+**Meta-lesson:** when your artifact and a working one differ, diff *every*
+artifact the working one ships with — the compile script held the answer
+the runtime never would have printed.
 
 ## What we would do differently
 

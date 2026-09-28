@@ -106,4 +106,7 @@ cos_q, sin_q = build_rope([prefill + k - 1], n_heads)      # Q inputs
 Build the same inputs for a float32 Hugging Face reference run and compare
 activations layer-by-layer (cosine). This is exactly what
 [`manual_prefill_tbt_test.py`](../blob/main/runtime/diagnostics/manual_prefill_tbt_test.py)
-automates; it is how [[Open-Issue-TBT-Cache-Reads]] was localized.
+automates. For multi-token checks through the real cache path,
+[`kv_greedy.py`](../blob/main/runtime/diagnostics/kv_greedy.py) chains
+prefill and tbt steps exactly like the server — the probe that cornered the
+KV-cache layout bug ([[KV-Cache-Memory-Layout]]).

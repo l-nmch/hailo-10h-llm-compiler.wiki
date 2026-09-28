@@ -78,8 +78,12 @@ recipe.
 ## s6 — Compile
 
 Declares the two network groups by exact name and compiles
-(`compiler_optimization_level=0`). Includes a host-side paths workaround
-for non-release SDK installs.
+(`compiler_optimization_level=0`). It also routes every KV-cache input and
+output of both groups through an explicit `tf_rgb` ↔ `hailo_rgb` format
+conversion, so the cache ring shared by `__prefill` and `__tbt` is
+token-major — without it, multi-token generation degrades
+([[KV-Cache-Memory-Layout]]). Includes a host-side paths workaround for
+non-release SDK installs.
 
 Optional: `--include-base-scope` also exposes the unduplicated base scope
 as a third network group and writes the result to `model_basescope.hef`

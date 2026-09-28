@@ -35,9 +35,14 @@ config keys. Each is documented with evidence in `docs/findings/`.
 
 ## Why does my generation fall apart after a few tokens?
 
-That is the one open issue — cache reads in token-by-token mode return
-truncated tensors. Prefill is exact, base-scope generation is coherent.
-Full evidence chain and current hypotheses: [[Open-Issue-TBT-Cache-Reads]].
+It shouldn't anymore. This was the project's long-standing blocker — a
+KV-cache memory-layout mismatch between the `__prefill` and `__tbt`
+groups — and `s6_compile_hef.py` now fixes it at compile time
+([[KV-Cache-Memory-Layout]]). If you still see it: make sure your HEF was
+compiled with the current pipeline (the notebooks lag behind), and check the
+tokenizer quirks in [[Runtime-Pitfalls]]. On checkpoints with a larger
+`hidden` size, degradation that also shows up in base-scope generation is
+the separate, still-open fidelity gap ([[Porting-Another-Model]]).
 
 ## Can I redistribute compiled HEFs?
 

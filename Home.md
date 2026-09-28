@@ -8,15 +8,16 @@ along the way, and what is still broken.
 > **Status: research preview.** The full compile pipeline works, generalized
 > to accept `--model <hf-id>` (any checkpoint that passes the eligibility
 > screen in [[Porting-Another-Model]] — validated on LLaMA2, Qwen2/2.5,
-> Qwen3, and Mistral architectures, 15M–500M parameters), and prefill
-> inference is numerically faithful on hardware for the small, original
-> TinyStories checkpoint. Two open issues remain: degraded multi-token
-> generation through the KV-cache path
-> ([[Open-Issue-TBT-Cache-Reads]]), and a separate real-hardware fidelity
-> gap on deeper/larger-hidden checkpoints (`NLAYERS ≥ 12`) affecting both
-> prefill and cache-free base-scope generation — see
-> `tinymistral-base-scope-degenerate.md` in the main repo's
-> `docs/findings/` for the investigation so far.
+> Qwen3, and Mistral architectures, 15M–500M parameters). **A checkpoint
+> compiled by this pipeline now generates long, coherent text through
+> hailo-ollama** (TinyStories-25M, 128-token context) — the KV-cache
+> layout bug that blocked multi-token generation is fixed
+> ([[KV-Cache-Memory-Layout]]). One open issue remains: a separate
+> real-hardware fidelity gap on checkpoints past a `hidden`-size threshold
+> (coherent only at `hidden≤288`, degraded from `hidden≥576` on — depth and
+> GQA ratio both ruled out) affecting both prefill and cache-free
+> base-scope generation — see `tinymistral-base-scope-degenerate.md` in the
+> main repo's `docs/findings/` for the investigation so far.
 
 ## What you can do with this project today
 
@@ -28,14 +29,13 @@ along the way, and what is still broken.
    [[Pipeline-Walkthrough]] for the default checkpoint, or
    [[Porting-Another-Model]] for `--model <hf-id>`.
 2. **Run it** three ways: hailo-ollama (server), the `genai.LLM` Python
-   API, or a raw base-scope greedy loop — coherent on hardware for small
-   (≤4-layer) checkpoints, degraded on deeper ones (see the status note
-   above). See [[Setup-and-Bring-Up]].
+   API, or raw probes driving the network groups directly — coherent on
+   hardware below the `hidden`-size threshold (see the status note above).
+   See [[Setup-and-Bring-Up]].
 3. **Debug** anything that misbehaves with the diagnostics toolkit — start
    from [[Troubleshooting]].
-4. **Attack an open issue** — the KV-cache read bug
-   ([[Open-Issue-TBT-Cache-Reads]]) or the depth/hidden-scale fidelity gap
-   (see the main repo's `docs/findings/tinymistral-base-scope-degenerate.md`).
+4. **Attack the open issue** — the `hidden`-size fidelity gap (see the main
+   repo's `docs/findings/tinymistral-base-scope-degenerate.md`).
 
 ## Reading orders
 

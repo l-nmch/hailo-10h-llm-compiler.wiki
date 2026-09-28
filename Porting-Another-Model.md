@@ -34,9 +34,13 @@ The step-1 exporter implements exactly this block:
   more independent checkpoints (`SmolLM2-135M`, `Felladrin/Llama-160M-
   Chat-v1`) with the identical failure signature — the Felladrin test
   (`NREP=1`, pure MHA) also refuted an earlier GQA-ratio hypothesis.
-  **Every degraded checkpoint has `NLAYERS≥12`; the only coherent one
-  has `NLAYERS=4`** — depth/hidden scale is now the leading lead, root
-  cause still open — see
+  Cross-referencing against older hardware data
+  (`sdk-native-cosine-drift.md`, never previously merged into this
+  table) turned up a 6-layer checkpoint that already degrades — the same
+  depth as a coherent one — ruling `NLAYERS` out too. **`hidden` size is
+  the one variable that separates every coherent checkpoint
+  (`hidden≤288`) from every degraded one (`hidden≥576`)**, across 8
+  checkpoints now on record. Root cause of *why* still open — see
   `tinymistral-base-scope-degenerate.md`.
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
@@ -241,8 +245,9 @@ register_hailo_ollama.py … && hailo-ollama, then generate via its REST API usi
 checkpoint's values — pass the ones your `--model` resolved to (check
 `run_config.json` in your workdir), not the defaults, for any other model.
 
-Interpretation table: prefill exact + tbt degraded → cache-read territory
-([[Open-Issue-TBT-Cache-Reads]]); base scope already incoherent → recheck
+Interpretation table: prefill exact + tbt degraded → check the HEF was
+compiled with the KV-cache layout conversions ([[KV-Cache-Memory-Layout]]),
+then run `kv_greedy.py --mask-mode self`; base scope already incoherent → recheck
 s1 constants and calibration domain (step 4 sentences are TinyStories-flavored
 — swap them for YOUR domain).
 

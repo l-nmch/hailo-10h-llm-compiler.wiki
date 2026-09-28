@@ -42,6 +42,8 @@ If you hit a new one, add it here.
 
 | Symptom | Meaning | Where to go |
 |---|---|---|
-| Incoherent beyond 1–2 generated tokens, prefill exact | the known open cache-read issue | [[Open-Issue-TBT-Cache-Reads]] |
-| Coherent via base scope but word salad via genai | consistent with the open issue; also re-check tokenizer/BOS | [[Open-Issue-TBT-Cache-Reads]] + [[Runtime-Pitfalls]] |
+| Incoherent beyond 1–2 generated tokens, prefill exact | KV-cache layout mismatch between `__prefill` and `__tbt` — HEF compiled without the cache layout conversions (old pipeline, or the notebooks) | [[KV-Cache-Memory-Layout]] |
+| Coherent via `kv_greedy.py` but different/odd via hailo-ollama | server-side tokenizer quirks: missing BOS, per-token detokenization | [[Runtime-Pitfalls]] |
+| Words glued together without spaces in hailo-ollama | decoder `Strip` step in the embedded tokenizer (removed by step 3 of the current pipeline) | [[Runtime-Pitfalls]] |
+| Incoherent even in base-scope (no cache) generation, larger checkpoint | the open `hidden`-size fidelity gap | [[Porting-Another-Model]] |
 | Real words but wrong language/domain | wrong embedded tokenizer or wrong embedding table attached | [[Anatomy-of-an-LLM-HEF]] checklist |
