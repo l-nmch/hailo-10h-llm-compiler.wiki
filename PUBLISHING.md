@@ -34,7 +34,9 @@ exist under those names.
 ## Content rules (mirroring CONTRIBUTING.md)
 
 - No proprietary material (no DFC wheels, official HEFs/recipes/graphs,
-  firmware, long proprietary-source excerpts).
+  firmware, long proprietary-source excerpts). The one exception, as in
+  CONTRIBUTING.md: the publicly downloadable Hailo recipe kept in the main
+  repo's `recipes/`.
 - No dates or timelines anywhere.
 - Claims need evidence; negative results welcome.
 - When you learn something new, update BOTH the relevant wiki page AND the

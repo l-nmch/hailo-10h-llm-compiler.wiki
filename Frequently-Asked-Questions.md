@@ -40,9 +40,10 @@ KV-cache memory-layout mismatch between the `__prefill` and `__tbt`
 groups — and `s6_compile_hef.py` now fixes it at compile time
 ([[KV-Cache-Memory-Layout]]). If you still see it: make sure your HEF was
 compiled with the current pipeline (the notebooks lag behind), and check the
-tokenizer quirks in [[Runtime-Pitfalls]]. On checkpoints with a larger
-`hidden` size, degradation that also shows up in base-scope generation is
-the separate, still-open fidelity gap ([[Porting-Another-Model]]).
+tokenizer quirks in [[Runtime-Pitfalls]]. On larger general-purpose
+checkpoints, degradation that also shows up in base-scope generation is a
+separate, still-open problem: quantizing their massive activations in 8
+bits ([[Quantization-Deep-Dive]]).
 
 ## Can I redistribute compiled HEFs?
 

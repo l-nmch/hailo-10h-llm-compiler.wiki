@@ -140,6 +140,27 @@ wrong way for a long time.
 artifact the working one ships with — the compile script held the answer
 the runtime never would have printed.
 
+## Phase 8 — It was the quantization all along
+
+With generation fixed, larger models stayed incoherent, and a
+`hidden`-size threshold looked like the explanation — until a 25M chat
+model with `hidden` 312 broke as well. Emulating its quantized prefill
+showed the chip was faithful to a quantized model that was itself wrong;
+layer-by-layer and operation-by-operation comparisons then pinned the loss
+on massive activations quantized in 8 bits (the SwiGLU product above
+all). Hailo's own LLM recipe, compared line by line, treats exactly those
+operations — the same "diff the working artifact" lesson as phase 7,
+applied to the quantization script this time. Applying it to our graphs
+surfaced three behaviors no documentation states (layer renames by
+`llm_modifications`, the multiplicative fused mask, `quarot` rotating the
+embedding table), each found by reading the SDK after a failed run.
+Recipes became loadable `.alls` files along the way.
+
+In parallel, profiling the compiler's silent hour on deep models found a
+spatial-reshape search that never inserted anything; skipping it cut a
+SmolLM2 `__tbt` placement from 1 h 22 to 15 minutes with identical
+placement decisions.
+
 ## What we would do differently
 
 - Read the public runtime sources on day one, not week three.
@@ -148,3 +169,6 @@ the runtime never would have printed.
 - Small readable testbed from the start.
 - Write everything down immediately — the times we skipped this, we paid
   double.
+- Before trying another model, measure where the current one loses
+  accuracy — in emulation, operation by operation. Compiling models one
+  after the other explained nothing.

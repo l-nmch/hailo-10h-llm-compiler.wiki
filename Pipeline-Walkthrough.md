@@ -59,9 +59,12 @@ including the config with the correct `prefill_input_tokens_count` key
 ## s4 — Quantize with KV-cache duplication
 
 The recipe page has line-by-line rationale ([[Quantization-Deep-Dive]]);
-headline: `ew_add_fusing` disabled, no bias_correction/adaround/
-weight_group_size, `optimization_level=0`, embeddings a16_w16, raw
-positions into RoPE calibration inputs. This is also where
+headline of the default: `ew_add_fusing` disabled, `bias_correction` on
+(no measured gain, `--no-bias-correction` to drop it), no adaround/
+finetune/weight_group_size, `optimization_level=0`, embeddings a16_w16,
+convs a8_w4, raw positions into RoPE calibration inputs.
+`--recipe ../recipes/<name>.alls` loads another recipe instead (e.g.
+Hailo's LLM recipe, `hailo-llm.alls`). This is also where
 `set_kv_cache_global_params` duplicates the graph into `__prefill`/`__tbt`.
 
 **Gate:** completion only. The quantized emulator is structurally broken on
@@ -82,8 +85,12 @@ Declares the two network groups by exact name and compiles
 output of both groups through an explicit `tf_rgb` ↔ `hailo_rgb` format
 conversion, so the cache ring shared by `__prefill` and `__tbt` is
 token-major — without it, multi-token generation degrades
-([[KV-Cache-Memory-Layout]]). Includes a host-side paths workaround for
-non-release SDK installs.
+([[KV-Cache-Memory-Layout]]). It also skips the compiler's automatic
+spatial-reshape search (`allocator_param(enable_auto_spatial_reshapes=False)`):
+on deep models that single-threaded search cost about an hour per network
+group and inserted nothing (`--auto-spatial-reshapes` restores it; main
+repo Finding 17). Includes a host-side paths workaround for non-release
+SDK installs.
 
 Optional: `--include-base-scope` also exposes the unduplicated base scope
 as a third network group and writes the result to `model_basescope.hef`

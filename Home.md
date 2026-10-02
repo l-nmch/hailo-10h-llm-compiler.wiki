@@ -12,12 +12,13 @@ along the way, and what is still broken.
 > compiled by this pipeline now generates long, coherent text through
 > hailo-ollama** (TinyStories-25M, 128-token context) — the KV-cache
 > layout bug that blocked multi-token generation is fixed
-> ([[KV-Cache-Memory-Layout]]). One open issue remains: a separate
-> real-hardware fidelity gap on checkpoints past a `hidden`-size threshold
-> (coherent only at `hidden≤288`, degraded from `hidden≥576` on — depth and
-> GQA ratio both ruled out) affecting both prefill and cache-free
-> base-scope generation — see `tinymistral-base-scope-degenerate.md` in the
-> main repo's `docs/findings/` for the investigation so far.
+> ([[KV-Cache-Memory-Layout]]). One open issue remains: larger,
+> general-purpose checkpoints stay incoherent. It first looked like a
+> `hidden`-size threshold, but NanoLM-25M-Instruct (`hidden` 312) breaks
+> too, and there the chip faithfully runs a quantized model that is itself
+> wrong: the cause is quantizing *massive activations* in 8 bits. Hailo's
+> own LLM recipe treats exactly those operations; step 4 can now load it
+> from `recipes/` — see [[Quantization-Deep-Dive]].
 
 ## What you can do with this project today
 
@@ -30,12 +31,14 @@ along the way, and what is still broken.
    [[Porting-Another-Model]] for `--model <hf-id>`.
 2. **Run it** three ways: hailo-ollama (server), the `genai.LLM` Python
    API, or raw probes driving the network groups directly — coherent on
-   hardware below the `hidden`-size threshold (see the status note above).
+   hardware for models without massive activations (see the status note
+   above).
    See [[Setup-and-Bring-Up]].
 3. **Debug** anything that misbehaves with the diagnostics toolkit — start
    from [[Troubleshooting]].
-4. **Attack the open issue** — the `hidden`-size fidelity gap (see the main
-   repo's `docs/findings/tinymistral-base-scope-degenerate.md`).
+4. **Attack the open issue** — quantizing models with massive activations
+   ([[Quantization-Deep-Dive]], and item 7 of the main repo's
+   `docs/status.md`).
 
 ## Reading orders
 

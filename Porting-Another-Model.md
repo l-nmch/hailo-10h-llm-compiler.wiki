@@ -37,11 +37,15 @@ The step-1 exporter implements exactly this block:
   Cross-referencing against older hardware data
   (`sdk-native-cosine-drift.md`, never previously merged into this
   table) turned up a 6-layer checkpoint that already degrades — the same
-  depth as a coherent one — ruling `NLAYERS` out too. **`hidden` size is
-  the one variable that separates every coherent checkpoint
-  (`hidden≤288`) from every degraded one (`hidden≥576`)**, across 8
-  checkpoints now on record. Root cause of *why* still open — see
-  `tinymistral-base-scope-degenerate.md`.
+  depth as a coherent one — ruling `NLAYERS` out too. `hidden` size
+  separated every coherent checkpoint (`hidden≤288`) from every degraded
+  one (`hidden≥576`) across 8 checkpoints — **but it was a confound**:
+  NanoLM-25M-Instruct (`hidden` 312) degrades as well, and there the chip
+  faithfully runs a quantized model that is itself wrong. The cause is
+  quantizing *massive activations* in 8 bits (the coherent checkpoints are
+  all narrow-domain TinyStories-style models without them); Hailo's own
+  LLM recipe targets exactly those operations — see
+  [[Quantization-Deep-Dive]].
 
 **QK-Norm (Qwen3-style) is supported.** `s1_export_onnx.py`'s `GQALayer`
 detects `self_attn.q_norm`/`k_norm` submodules and applies per-head
@@ -269,7 +273,10 @@ line to edit by hand:
 
 | Flag | Default | Effect |
 |---|---|---|
-| `--bias-correction` / `--no-bias-correction` | on | this project's standard — measurably improves cosine alone |
+| `--recipe <file>.alls` | built-in default | load the whole recipe from a file ([[Quantization-Deep-Dive]]); the flags below are then ignored; `--print-recipe` shows the resolved script |
+| `--bias-correction` / `--no-bias-correction` | on | on-chip A/B on TinyStories-25M: no measurable gain; drop it when it runs out of GPU memory |
+| `--no-saitama` | off | keep calibration and bias correction on TensorFlow (avoids TensorFlow/PyTorch GPU-memory contention) |
+| `--calib-batch-size` | `1` | calibration batch; 1 is the lowest GPU memory |
 | `--adaround` | off | mild net negative combined with bias_correction |
 | `--finetune` | off | **catastrophic** combined with bias_correction (cosine -0.72) — only for re-investigating that finding |
 | `--layer-noise-analysis` | off | read-only diagnostic checker; directive syntax unverified in this project, may need fixing |
@@ -285,7 +292,10 @@ evidence, is not a validated finding.
 ## Model-size considerations
 
 Validated end-to-end at 25M params. Scaling up changes nothing structural,
-but budget: calibration memory (cap the container), compile time (the
-lm_head dominates placement search, and remains unplaceable at all for
-Qwen-scale vocabularies — see above),
-and HEF size vs your host RAM discipline ([[Runtime-Pitfalls]]).
+but budget: calibration memory (cap the container), compile time, and HEF
+size vs your host RAM discipline ([[Runtime-Pitfalls]]). Compile time is
+driven by the graph, not the parameter count: on Qwen2.5-0.5B-Instruct the
+lm_head alone (151 936 × 896) took about 2 h 55 of the 5 h 26 of placement
+across both groups, the 24 decoder layers the rest. Accuracy is the other
+budget: general-purpose models carry massive activations that the default
+recipe quantizes poorly ([[Quantization-Deep-Dive]]).

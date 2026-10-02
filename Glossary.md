@@ -25,3 +25,7 @@ Quick definitions. The full reference with shapes and conventions is
 | **hailo-ollama** | Ollama-compatible HTTP server over genai; content-addressed model store + manifests |
 | **matmul tricks** | Expressing shuffle ops (RoPE rotate-half, GQA repeat, tiling) as constant-matrix multiplies so the parser accepts them |
 | **offset zero point** | HEF internal base that resource offsets are relative to ([[Anatomy-of-an-LLM-HEF]]) |
+| **recipe** | The DFC model script (`.alls`) step 4 quantizes with; loadable from `recipes/` with `--recipe` |
+| **massive activations** | A few residual-stream channels ~100× larger than the rest, typical of general-purpose LLMs; 8-bit quantization of the ops around them destroys precision |
+| **QuaRot** | Rotation of the residual stream that spreads outlier channels; in the DFC, `quarot` also rotates the embedding table stored in the HEF |
+| **llm_modifications** | DFC pre-quantization pass for LLM graphs; among other things moves the final slice and splits the lm_head into `_d0.._d3` |

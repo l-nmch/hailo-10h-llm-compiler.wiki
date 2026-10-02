@@ -17,6 +17,11 @@ If you hit a new one, add it here.
 | Quantization runs on CPU despite GPU present | toolchain hides GPUs when `CUDA_VISIBLE_DEVICES` is unset | pass `-e CUDA_VISIBLE_DEVICES=<id>` explicitly (same var name on ROCm) |
 | Compile fails with paths errors in non-release installs | SDK paths singleton points at missing build dir | `patch_sdk_paths()` from `pipeline/s6_compile_hef.py` |
 | Optimizer memory blows up the machine | optimize is RAM-hungry | cap the container (`--memory=24g`); never run uncapped optimize on small hosts |
+| `torch.OutOfMemoryError` during "Bias Correction on Saitama" on a larger model | TensorFlow keeps the GPU memory it grew into earlier in the same process; saitama runs out | `--no-bias-correction` (no measured gain anyway) or `--no-saitama` ([[Quantization-Deep-Dive]]) |
+| Step 6 silent for about an hour per network group before `bucket_0` | the compiler's automatic spatial-reshape search | skipped by default since step 6 sets `enable_auto_spatial_reshapes=False` |
+| `SVD did not converge` (smart_softmax_stats) or `pre_act_factor are not positive` (equalization) with Hailo's recipe | `set_input_mask_to_softmax()` makes the mask multiplicative; an additive 0/-100 calibration mask yields NaN statistics | calibrate with a 1/0 mask (step 4 does it when the recipe fuses the mask) |
+| `Layer <scope>/convN not found in model` with `llm_modifications` | it renames the final slice (`moved_*`) and splits the lm_head (`*_d0..d3`) | name the new layers (`hailo-llm.alls` placeholders do it) |
+| `RuntimeWarning: invalid value encountered in log2` in `hailo_conv_a16_mercury`, then `arange: cannot compute length` | `a16_w4_a16` conv whose low sub-conv input statistics do not straddle zero | use `a16_w16` on that layer ([[Quantization-Deep-Dive]]) |
 
 ## Runtime contract
 
@@ -45,5 +50,6 @@ If you hit a new one, add it here.
 | Incoherent beyond 1–2 generated tokens, prefill exact | KV-cache layout mismatch between `__prefill` and `__tbt` — HEF compiled without the cache layout conversions (old pipeline, or the notebooks) | [[KV-Cache-Memory-Layout]] |
 | Coherent via `kv_greedy.py` but different/odd via hailo-ollama | server-side tokenizer quirks: missing BOS, per-token detokenization | [[Runtime-Pitfalls]] |
 | Words glued together without spaces in hailo-ollama | decoder `Strip` step in the embedded tokenizer (removed by step 3 of the current pipeline) | [[Runtime-Pitfalls]] |
-| Incoherent even in base-scope (no cache) generation, larger checkpoint | the open `hidden`-size fidelity gap | [[Porting-Another-Model]] |
+| Incoherent even in base-scope (no cache) generation, larger checkpoint | quantization of massive activations in 8 bits (the former "`hidden`-size threshold") | [[Quantization-Deep-Dive]] |
+| Host-side probe gives near-garbage on a HEF quantized with `quarot`, hailo-ollama fine | `quarot` expects rotated embeddings; the HEF's own table is rotated, raw `wte` rows are not | feed `wte @ R` (`R` stored in the quantized HAR's modification params) |
 | Real words but wrong language/domain | wrong embedded tokenizer or wrong embedding table attached | [[Anatomy-of-an-LLM-HEF]] checklist |
